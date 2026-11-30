@@ -1,16 +1,111 @@
 # CampusStore 🎒
 
-A mobile campus-essentials browsing app built with **Expo + React Native + TypeScript**.
-Students can explore stationery, snacks, study gear, bottles and room essentials sold at the campus store near the Library Gate.
+A mobile campus-essentials browsing app built with **Expo + React Native + TypeScript + Expo Router**.
+Students can explore stationery, snacks, study gear, bottles and room essentials sold at the campus store next to the Library Gate.
 
-> This is a browsing interface only — there is no checkout, cart or login.
+> This is a browsing interface only. There is no checkout, cart, login, API or storage. **ADD** shows a placeholder alert.
+
+| Home | Explore | Category | Empty category | Not found |
+| --- | --- | --- | --- | --- |
+| ![Home](docs/screenshots/home.png) | ![Explore](docs/screenshots/explore.png) | ![Category](docs/screenshots/category.png) | ![Empty](docs/screenshots/empty-category.png) | ![Not found](docs/screenshots/not-found.png) |
 
 ## Run it
 
 ```bash
 npm install
-npx expo start        # then press a (Android), i (iOS) or scan the QR code with Expo Go
+npx expo start        # press a (Android) / i (iOS) or scan the QR code with Expo Go
 ```
+
+## Navigation flow
+
+```text
+Root Stack  (src/app/_layout.tsx)
+├── (tabs)  — bottom Tabs, header hidden
+│   ├── Home     /            search + category grid ──┐
+│   └── Explore  /explore     all aisles + store tips ─┤  router.push({ pathname: '/category/[id]', params: { id } })
+└── category/[id]  /category/:id   ◀──────────────────┘
+      ├── valid id + products  → 2-column FlatList of ProductCards
+      ├── valid id, 0 products → ListEmptyComponent ("Shelves are empty")
+      └── unknown id (e.g. 999) → separate "Category not found" view
+```
+
+Back (header arrow, gesture or button) returns to the tab you came from.
+
+## Folder tree
+
+```text
+src/
+├── app/
+│   ├── _layout.tsx          # root Stack + font loading
+│   ├── (tabs)/
+│   │   ├── _layout.tsx      # bottom Tabs (Home, Explore)
+│   │   ├── index.tsx        # Home screen
+│   │   └── explore.tsx      # Explore screen
+│   └── category/
+│       └── [id].tsx         # dynamic category screen
+├── components/
+│   ├── CategoryCard.tsx     # reusable category tile
+│   └── ProductCard.tsx      # reusable product tile with ADD
+├── constants/
+│   └── theme.ts             # colours, fonts, spacing, radius
+└── data/
+    ├── categories.ts        # Category type + 6 categories
+    └── products.ts          # Product type + 14 products
+```
+
+## TypeScript models
+
+```ts
+export type Category = {
+  id: string;
+  name: string;
+  image: string;
+};
+
+export type Product = {
+  id: string;
+  categoryId: string; // must match a Category.id
+  name: string;
+  price: number;      // number in data, "₹" added in the UI
+  quantity: string;   // pack size, e.g. "750 ml"
+  image: string;
+};
+```
+
+Component props:
+
+```ts
+type CategoryCardProps = { category: Category; onPress: (category: Category) => void };
+type ProductCardProps  = { product: Product;  onAdd: (product: Product) => void };
+```
+
+## Catalogue
+
+| id | Category | Products |
+| --- | --- | --- |
+| 1 | Stationery | Colour Pencil Set, A5 Spiral Notebook, Fountain Pen & Lecture Notes Pad |
+| 2 | Snacks | Classic Salted Potato Chips, Baked Snack Mix Party Pack, Café Latte Premix Sachets |
+| 3 | Study Gear | Wireless Mouse, Over-Ear Study Headphones, Laptop Backpack |
+| 4 | Bottles & Mugs | Insulated Steel Bottle, Packaged Drinking Water, Ceramic Coffee Mug |
+| 5 | Room Essentials | Canvas Laundry Tote, Wooden Study Stool |
+| 6 | Fest Merch | *(none, kept on purpose to show the valid-empty state)* |
+
+## Test scenarios
+
+| # | Steps | Expected |
+| --- | --- | --- |
+| 1 | Open the app | Home shows the header, location pill, search and category grid without crashing |
+| 2 | Type `  pens ` in search | Clear (×) button appears; preview reads **Searching for: pens** (trimmed) |
+| 3 | Type only spaces | Clear button visible, no preview |
+| 4 | Tap × | Input empties, clear button and preview disappear |
+| 5 | Tap **Stationery** on Home | Stack pushes `/category/1` with the title "Stationery" and 3 products in 2 columns |
+| 6 | Tap categories 2–5 | Each shows only its own products; header count matches |
+| 7 | Tap **ADD** on Wireless Mouse | Alert: "Wireless Mouse (₹499) will be addable soon." |
+| 8 | Open **Fest Merch** | Valid header + "0 items" + **Shelves are empty** card (ListEmptyComponent) |
+| 9 | Open `/category/999` | Different **Category not found** screen with a *Back to Home* button |
+| 10 | Press Back / swipe back | Returns to the tab you came from; tabs still visible |
+| 11 | Switch to the Explore tab and tap an aisle | Same dynamic route opens |
+| 12 | Small phone / offline | Content scrolls and stays readable; failed images show an icon fallback |
 
 ## Design
 
@@ -22,9 +117,7 @@ npx expo start        # then press a (Android), i (iOS) or scan the QR code with
 | Text | `#1D1D1F` | Headings and body text |
 | Danger red | `#E5484D` | "Category not found" state |
 | Paper | `#F7F3EC` | Screen background |
-| Font | Plus Jakarta Sans | All text (loaded with `useFonts`) |
-
-All colours, fonts and spacing live in `src/constants/theme.ts`.
+| Font | Plus Jakarta Sans | All text (loaded once with `useFonts` in the root layout) |
 
 ## Milestone log
 
@@ -60,3 +153,12 @@ All colours, fonts and spacing live in `src/constants/theme.ts`.
 - The category screen uses `products.filter(product => product.categoryId === id)` and renders the results with `ScrollView` + `.map()` (key = `product.id`) in a 2-column grid.
 - **ADD** shows a product-specific `Alert` ("Cart coming soon"); there is no cart state, by design.
 - The unknown-category view from A3 is unchanged.
+
+### Assignment 5 — Complete browsing experience
+- The category screen now uses **`FlatList`**: `data={categoryProducts}`, `renderItem={({ item }) => ...}`, `keyExtractor={item => item.id}`, `numColumns={2}`.
+- `columnWrapperStyle` adds the gap between the two columns. Each cell has `maxWidth: '48%'` so an odd last card does not stretch.
+- **ListHeaderComponent** holds the hero image, the "On the shelf" title and the item count pill.
+- **ListEmptyComponent** explains a *valid* category with zero products (Fest Merch, id 6).
+- An unknown id returns early with a **different** "Category not found" view.
+- `SafeAreaView` bottom edge on the list; ADD still only shows the product alert.
+- Added screenshots, navigation flow, folder tree, models and test scenarios to this README.

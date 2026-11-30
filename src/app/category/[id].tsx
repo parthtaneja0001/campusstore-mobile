@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, FlatList, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import ProductCard from '@/components/ProductCard';
 import { Colors, Fonts, Radius, Spacing } from '@/constants/theme';
@@ -12,10 +13,8 @@ export default function CategoryScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
 
-  // find returns the single matching category, or undefined if none matches.
+  // find -> ONE category (or undefined). filter -> ALL products in that category.
   const category = categories.find((item) => item.id === id);
-
-  // filter returns every product that belongs to this category.
   const categoryProducts = products.filter((product) => product.categoryId === id);
 
   // Placeholder only — there is no real cart in this project.
@@ -23,47 +22,13 @@ export default function CategoryScreen() {
     Alert.alert('Cart coming soon 🛒', `${product.name} (₹${product.price}) will be addable soon.`);
   };
 
-  return (
-    <View style={styles.screen}>
-      {/* Header title falls back to 'Category' when the id is unknown */}
-      <Stack.Screen options={{ title: category?.name ?? 'Category' }} />
+  const goHome = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
-      {category ? (
-        <ScrollView contentContainerStyle={styles.content}>
-          <View style={styles.hero}>
-            <Image source={{ uri: category.image }} style={styles.heroImage} />
-            <View style={styles.heroOverlay}>
-              <Text style={styles.heroEyebrow}>AISLE #{category.id}</Text>
-              <Text style={styles.heroTitle}>{category.name}</Text>
-            </View>
-          </View>
-
-          <View style={styles.listHeader}>
-            <Text style={styles.listTitle}>On the shelf</Text>
-            <Text style={styles.listCount}>
-              {categoryProducts.length} {categoryProducts.length === 1 ? 'item' : 'items'}
-            </Text>
-          </View>
-
-          {categoryProducts.length > 0 ? (
-            <View style={styles.productGrid}>
-              {categoryProducts.map((product) => (
-                <View key={product.id} style={styles.productCell}>
-                  <ProductCard product={product} onAdd={handleAdd} />
-                </View>
-              ))}
-            </View>
-          ) : (
-            <View style={styles.placeholderCard}>
-              <Ionicons name="cube-outline" size={28} color={Colors.primary} />
-              <Text style={styles.placeholderTitle}>Shelves are empty</Text>
-              <Text style={styles.placeholderBody}>
-                Nothing in {category.name} yet. Check back soon!
-              </Text>
-            </View>
-          )}
-        </ScrollView>
-      ) : (
+  // ---------- Invalid id: a completely different view ----------
+  if (!category) {
+    return (
+      <View style={styles.screen}>
+        <Stack.Screen options={{ title: 'Category' }} />
         <View style={styles.notFound}>
           <View style={styles.notFoundIcon}>
             <Ionicons name="help-circle-outline" size={40} color={Colors.danger} />
@@ -74,15 +39,75 @@ export default function CategoryScreen() {
             campus.
           </Text>
           <Pressable
-            onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+            onPress={goHome}
             accessibilityRole="button"
-            style={({ pressed }) => [styles.backButton, pressed && { opacity: 0.85 }]}>
+            style={({ pressed }) => [styles.primaryButton, pressed && { opacity: 0.85 }]}>
             <Ionicons name="arrow-back" size={18} color={Colors.onPrimary} />
-            <Text style={styles.backButtonText}>Back to Home</Text>
+            <Text style={styles.primaryButtonText}>Back to Home</Text>
           </Pressable>
         </View>
-      )}
-    </View>
+      </View>
+    );
+  }
+
+  // ---------- Valid category: two-column FlatList ----------
+  return (
+    <SafeAreaView edges={['bottom']} style={styles.screen}>
+      <Stack.Screen options={{ title: category?.name ?? 'Category' }} />
+
+      <FlatList
+        data={categoryProducts}
+        keyExtractor={(item) => item.id}
+        renderItem={({ item }) => (
+          // maxWidth stops a lone last card from stretching across both columns
+          <View style={styles.cell}>
+            <ProductCard product={item} onAdd={handleAdd} />
+          </View>
+        )}
+        numColumns={2}
+        columnWrapperStyle={styles.row}
+        contentContainerStyle={styles.listContent}
+        showsVerticalScrollIndicator={false}
+        ListHeaderComponent={
+          <View style={styles.header}>
+            <View style={styles.hero}>
+              <Image source={{ uri: category.image }} style={styles.heroImage} />
+              <View style={styles.heroOverlay}>
+                <Text style={styles.heroEyebrow}>AISLE #{category.id}</Text>
+                <Text style={styles.heroTitle}>{category.name}</Text>
+              </View>
+            </View>
+
+            <View style={styles.listHeader}>
+              <Text style={styles.listTitle}>On the shelf</Text>
+              <View style={styles.countPill}>
+                <Text style={styles.countText}>
+                  {categoryProducts.length} {categoryProducts.length === 1 ? 'item' : 'items'}
+                </Text>
+              </View>
+            </View>
+          </View>
+        }
+        ListEmptyComponent={
+          <View style={styles.emptyCard}>
+            <View style={styles.emptyIcon}>
+              <Ionicons name="cube-outline" size={30} color={Colors.primary} />
+            </View>
+            <Text style={styles.emptyTitle}>Shelves are empty</Text>
+            <Text style={styles.emptyBody}>
+              {category.name} is a real aisle, but nothing is stocked here yet. New items land
+              every Monday. Check back soon!
+            </Text>
+            <Pressable
+              onPress={goHome}
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.secondaryButton, pressed && { opacity: 0.85 }]}>
+              <Text style={styles.secondaryButtonText}>Browse other aisles</Text>
+            </Pressable>
+          </View>
+        }
+      />
+    </SafeAreaView>
   );
 }
 
@@ -91,10 +116,23 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Colors.paper,
   },
-  content: {
+
+  // ---------- List ----------
+  listContent: {
     padding: Spacing.xl,
     paddingBottom: 40,
+    gap: Spacing.md, // vertical space between rows
+  },
+  row: {
+    gap: Spacing.md, // horizontal space between the 2 columns
+  },
+  cell: {
+    flex: 1,
+    maxWidth: '48%',
+  },
+  header: {
     gap: Spacing.xl,
+    marginBottom: Spacing.xs,
   },
   hero: {
     borderRadius: Radius.xl,
@@ -103,7 +141,7 @@ const styles = StyleSheet.create({
   },
   heroImage: {
     width: '100%',
-    height: 200,
+    height: 190,
   },
   heroOverlay: {
     position: 'absolute',
@@ -127,51 +165,73 @@ const styles = StyleSheet.create({
   },
   listHeader: {
     flexDirection: 'row',
-    alignItems: 'baseline',
+    alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: -Spacing.sm,
   },
   listTitle: {
     fontFamily: Fonts.extraBold,
     fontSize: 20,
     color: Colors.text,
   },
-  listCount: {
-    fontFamily: Fonts.semiBold,
-    fontSize: 13,
-    color: Colors.muted,
+  countPill: {
+    backgroundColor: Colors.primarySoft,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 4,
+    borderRadius: Radius.pill,
   },
-  productGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    rowGap: Spacing.md,
+  countText: {
+    fontFamily: Fonts.bold,
+    fontSize: 12,
+    color: Colors.primary,
   },
-  productCell: {
-    width: '48%',
-  },
-  placeholderCard: {
+
+  // ---------- Valid but empty category ----------
+  emptyCard: {
     alignItems: 'center',
     gap: Spacing.sm,
     backgroundColor: Colors.card,
     borderRadius: Radius.lg,
     padding: Spacing.xxl,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: Colors.border,
     borderStyle: 'dashed',
   },
-  placeholderTitle: {
-    fontFamily: Fonts.bold,
-    fontSize: 17,
+  emptyIcon: {
+    width: 64,
+    height: 64,
+    borderRadius: Radius.pill,
+    backgroundColor: Colors.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: Spacing.xs,
+  },
+  emptyTitle: {
+    fontFamily: Fonts.extraBold,
+    fontSize: 18,
     color: Colors.text,
   },
-  placeholderBody: {
+  emptyBody: {
     fontFamily: Fonts.regular,
     fontSize: 14,
-    lineHeight: 20,
+    lineHeight: 21,
     color: Colors.muted,
     textAlign: 'center',
   },
+  secondaryButton: {
+    marginTop: Spacing.sm,
+    borderWidth: 1.5,
+    borderColor: Colors.primary,
+    paddingHorizontal: Spacing.xl,
+    paddingVertical: Spacing.sm,
+    borderRadius: Radius.pill,
+  },
+  secondaryButtonText: {
+    fontFamily: Fonts.bold,
+    fontSize: 14,
+    color: Colors.primary,
+  },
+
+  // ---------- Invalid id ----------
   notFound: {
     flex: 1,
     alignItems: 'center',
@@ -199,7 +259,7 @@ const styles = StyleSheet.create({
     color: Colors.muted,
     textAlign: 'center',
   },
-  backButton: {
+  primaryButton: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm,
@@ -209,7 +269,7 @@ const styles = StyleSheet.create({
     borderRadius: Radius.pill,
     marginTop: Spacing.sm,
   },
-  backButtonText: {
+  primaryButtonText: {
     fontFamily: Fonts.bold,
     fontSize: 15,
     color: Colors.onPrimary,
