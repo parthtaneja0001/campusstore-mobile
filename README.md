@@ -43,3 +43,12 @@ All colours, fonts and spacing live in `src/constants/theme.ts`.
 - `src/components/CategoryCard.tsx` is a reusable, accessible `Pressable` card that receives `category: Category` and an `onPress` callback. If a remote image fails it falls back to an icon.
 - Home renders the grid with `categories.map(...)` (key = `category.id`) in a 2-column `flexWrap` layout.
 - Tapping a card shows an `Alert` with that category's name.
+
+### Assignment 3 — Category navigation
+- Root `src/app/_layout.tsx` is a **Stack** (styled green header, Plus Jakarta title). The tab group is one screen in it; `category/[id]` is pushed on top.
+- `src/app/(tabs)/_layout.tsx` is a bottom **Tabs** navigator with **Home** and **Explore** (Ionicons, safe-area aware height).
+- Explore tab reuses `CategoryCard` to list every aisle plus "Good to know" store tips.
+- Home and Explore call `router.push({ pathname: '/category/[id]', params: { id: category.id } })` (replaces the A2 alert).
+- `src/app/category/[id].tsx` reads `id` with typed `useLocalSearchParams<{ id: string }>()` and looks it up with `categories.find(item => item.id === id)`.
+- Header title uses `category?.name ?? 'Category'`. Valid ids show a hero + "Products coming next" placeholder.
+- `/category/999` shows a friendly **Category not found** view with a *Back to Home* button (no crash).

@@ -9,6 +9,8 @@ import {
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 
+import { Colors, Fonts } from '@/constants/theme';
+
 export default function RootLayout() {
   // Load the app font once at the root so every screen can use it.
   const [fontsLoaded] = useFonts({
@@ -27,7 +29,18 @@ export default function RootLayout() {
   return (
     <>
       <StatusBar style="light" />
-      <Stack screenOptions={{ headerShown: false }} />
+      {/* Root Stack: the tab group sits underneath, category details push on top */}
+      <Stack
+        screenOptions={{
+          headerStyle: { backgroundColor: Colors.primary },
+          headerTintColor: Colors.onPrimary,
+          headerTitleStyle: { fontFamily: Fonts.bold, fontSize: 17 },
+          headerShadowVisible: false,
+          contentStyle: { backgroundColor: Colors.paper },
+        }}>
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="category/[id]" options={{ title: 'Category', headerBackTitle: 'Back' }} />
+      </Stack>
     </>
   );
 }
