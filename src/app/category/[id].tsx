@@ -1,9 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import ProductCard from '@/components/ProductCard';
 import { Colors, Fonts, Radius, Spacing } from '@/constants/theme';
 import { categories } from '@/data/categories';
+import { Product, products } from '@/data/products';
 
 export default function CategoryScreen() {
   // Read the dynamic [id] segment from the URL, e.g. /category/3 -> "3"
@@ -12,6 +14,14 @@ export default function CategoryScreen() {
 
   // find returns the single matching category, or undefined if none matches.
   const category = categories.find((item) => item.id === id);
+
+  // filter returns every product that belongs to this category.
+  const categoryProducts = products.filter((product) => product.categoryId === id);
+
+  // Placeholder only — there is no real cart in this project.
+  const handleAdd = (product: Product) => {
+    Alert.alert('Cart coming soon 🛒', `${product.name} (₹${product.price}) will be addable soon.`);
+  };
 
   return (
     <View style={styles.screen}>
@@ -28,13 +38,30 @@ export default function CategoryScreen() {
             </View>
           </View>
 
-          <View style={styles.placeholderCard}>
-            <Ionicons name="cube-outline" size={28} color={Colors.primary} />
-            <Text style={styles.placeholderTitle}>Products coming next</Text>
-            <Text style={styles.placeholderBody}>
-              The shelves for {category.name} are being stocked. Check back soon!
+          <View style={styles.listHeader}>
+            <Text style={styles.listTitle}>On the shelf</Text>
+            <Text style={styles.listCount}>
+              {categoryProducts.length} {categoryProducts.length === 1 ? 'item' : 'items'}
             </Text>
           </View>
+
+          {categoryProducts.length > 0 ? (
+            <View style={styles.productGrid}>
+              {categoryProducts.map((product) => (
+                <View key={product.id} style={styles.productCell}>
+                  <ProductCard product={product} onAdd={handleAdd} />
+                </View>
+              ))}
+            </View>
+          ) : (
+            <View style={styles.placeholderCard}>
+              <Ionicons name="cube-outline" size={28} color={Colors.primary} />
+              <Text style={styles.placeholderTitle}>Shelves are empty</Text>
+              <Text style={styles.placeholderBody}>
+                Nothing in {category.name} yet. Check back soon!
+              </Text>
+            </View>
+          )}
         </ScrollView>
       ) : (
         <View style={styles.notFound}>
@@ -66,6 +93,7 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: Spacing.xl,
+    paddingBottom: 40,
     gap: Spacing.xl,
   },
   hero: {
@@ -96,6 +124,31 @@ const styles = StyleSheet.create({
     fontSize: 24,
     color: Colors.onPrimary,
     marginTop: 2,
+  },
+  listHeader: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    marginBottom: -Spacing.sm,
+  },
+  listTitle: {
+    fontFamily: Fonts.extraBold,
+    fontSize: 20,
+    color: Colors.text,
+  },
+  listCount: {
+    fontFamily: Fonts.semiBold,
+    fontSize: 13,
+    color: Colors.muted,
+  },
+  productGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    rowGap: Spacing.md,
+  },
+  productCell: {
+    width: '48%',
   },
   placeholderCard: {
     alignItems: 'center',

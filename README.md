@@ -52,3 +52,11 @@ All colours, fonts and spacing live in `src/constants/theme.ts`.
 - `src/app/category/[id].tsx` reads `id` with typed `useLocalSearchParams<{ id: string }>()` and looks it up with `categories.find(item => item.id === id)`.
 - Header title uses `category?.name ?? 'Category'`. Valid ids show a hero + "Products coming next" placeholder.
 - `/category/999` shows a friendly **Category not found** view with a *Back to Home* button (no crash).
+
+### Assignment 4 — Product data and reusable cards
+- `src/data/products.ts` exports the `Product` type `{ id, categoryId, name, price, quantity, image }` and **14 campus products** (2–3 in each of 5 categories). Every `categoryId` matches a real `Category.id`.
+- `price` is stored as a **number**; the `₹` symbol is added only in the UI.
+- `src/components/ProductCard.tsx` takes `product: Product` and `onAdd: (product: Product) => void` and shows the image (with icon fallback), a quantity chip, the name (max 2 lines), the price and a **+ ADD** button.
+- The category screen uses `products.filter(product => product.categoryId === id)` and renders the results with `ScrollView` + `.map()` (key = `product.id`) in a 2-column grid.
+- **ADD** shows a product-specific `Alert` ("Cart coming soon"); there is no cart state, by design.
+- The unknown-category view from A3 is unchanged.
