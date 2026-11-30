@@ -1,0 +1,36 @@
+# CampusStore 🎒
+
+A mobile campus-essentials browsing app built with **Expo + React Native + TypeScript**.
+Students can explore stationery, snacks, study gear, bottles and room essentials sold at the campus store near the Library Gate.
+
+> This is a browsing interface only — there is no checkout, cart or login.
+
+## Run it
+
+```bash
+npm install
+npx expo start        # then press a (Android), i (iOS) or scan the QR code with Expo Go
+```
+
+## Design
+
+| Token | Value | Used for |
+| --- | --- | --- |
+| Primary green | `#0C7A43` | Header, Stack header, ADD buttons, active tab |
+| Soft green | `#E5F3EB` | Pills, icon circles, search preview |
+| Warm yellow | `#FFC83D` | Logo badge, notice icon, highlights |
+| Text | `#1D1D1F` | Headings and body text |
+| Danger red | `#E5484D` | "Category not found" state |
+| Paper | `#F7F3EC` | Screen background |
+| Font | Plus Jakarta Sans | All text (loaded with `useFonts`) |
+
+All colours, fonts and spacing live in `src/constants/theme.ts`.
+
+## Milestone log
+
+### Assignment 1 — Static Home shell
+- Home screen rendered inside `SafeAreaView` (top edge) with a green campus header.
+- Header row (`flexDirection: 'row'`) with app logo/name and campus location pill, plus a tagline *"Ready for your next class?"*.
+- Search `TextInput` with an informative placeholder (uncontrolled for now).
+- `ScrollView` body with info chips, a **Shop by Category** title + intro text and a notice card.
+- All styles via `StyleSheet.create`; every piece of text is inside `<Text>`.
