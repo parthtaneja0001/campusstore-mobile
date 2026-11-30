@@ -1,10 +1,21 @@
 import { Ionicons } from '@expo/vector-icons';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useState } from 'react';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import CategoryCard from '@/components/CategoryCard';
 import { Colors, Fonts, Radius, Spacing } from '@/constants/theme';
+import { Category, categories } from '@/data/categories';
 
 export default function HomeScreen() {
+  // Controlled search input: the TextInput always shows `searchQuery`.
+  const [searchQuery, setSearchQuery] = useState('');
+  const trimmedQuery = searchQuery.trim();
+
+  const handleCategoryPress = (category: Category) => {
+    Alert.alert(category.name, `Opening the ${category.name} aisle soon!`);
+  };
+
   return (
     <View style={styles.screen}>
       {/* Header: dark campus banner that also covers the status-bar area */}
@@ -28,14 +39,28 @@ export default function HomeScreen() {
         <Text style={styles.greeting}>Hey there 👋</Text>
         <Text style={styles.tagline}>Ready for your next class?</Text>
 
-        {/* Search area (uncontrolled for now — becomes controlled in A2) */}
+        {/* Search area — controlled with useState */}
         <View style={styles.searchBox}>
           <Ionicons name="search" size={20} color={Colors.muted} />
           <TextInput
             style={styles.searchInput}
             placeholder="Search notebooks, snacks, bottles…"
             placeholderTextColor={Colors.muted}
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            returnKeyType="search"
           />
+          {/* Clear button only appears when there is something to clear */}
+          {searchQuery.length > 0 && (
+            <Pressable
+              onPress={() => setSearchQuery('')}
+              accessibilityRole="button"
+              accessibilityLabel="Clear search"
+              hitSlop={10}
+              style={styles.clearButton}>
+              <Ionicons name="close" size={16} color={Colors.onPrimary} />
+            </Pressable>
+          )}
         </View>
       </SafeAreaView>
 
@@ -43,7 +68,18 @@ export default function HomeScreen() {
       <ScrollView
         style={styles.body}
         contentContainerStyle={styles.bodyContent}
-        showsVerticalScrollIndicator={false}>
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled">
+        {/* Search preview — shown only when the trimmed query is not empty */}
+        {trimmedQuery !== '' && (
+          <View style={styles.previewBox}>
+            <Ionicons name="sparkles-outline" size={18} color={Colors.primary} />
+            <Text style={styles.previewText}>
+              Searching for: <Text style={styles.previewQuery}>{trimmedQuery}</Text>
+            </Text>
+          </View>
+        )}
+
         {/* Quick info chips in a horizontal row */}
         <View style={styles.infoRow}>
           <View style={[styles.infoChip, { backgroundColor: Colors.accentSoft }]}>
@@ -69,6 +105,13 @@ export default function HomeScreen() {
             stationery, snacks, study gear, bottles and room essentials, all a short walk from
             your hostel.
           </Text>
+        </View>
+
+        {/* Category grid — built from the categories array */}
+        <View style={styles.grid}>
+          {categories.map((category) => (
+            <CategoryCard key={category.id} category={category} onPress={handleCategoryPress} />
+          ))}
         </View>
 
         {/* Notice board card */}
@@ -177,6 +220,14 @@ const styles = StyleSheet.create({
     color: Colors.text,
     height: '100%',
   },
+  clearButton: {
+    width: 24,
+    height: 24,
+    borderRadius: Radius.pill,
+    backgroundColor: Colors.muted,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 
   // ---------- Body ----------
   body: {
@@ -186,6 +237,25 @@ const styles = StyleSheet.create({
     padding: Spacing.xl,
     paddingBottom: 48,
     gap: Spacing.xxl,
+  },
+  previewBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    backgroundColor: Colors.primarySoft,
+    borderRadius: Radius.md,
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.lg,
+    marginBottom: -Spacing.md,
+  },
+  previewText: {
+    flex: 1,
+    fontFamily: Fonts.medium,
+    fontSize: 14,
+    color: Colors.text,
+  },
+  previewQuery: {
+    fontFamily: Fonts.bold,
   },
   infoRow: {
     flexDirection: 'row',
@@ -226,6 +296,13 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     color: Colors.muted,
     marginTop: Spacing.xs,
+  },
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    rowGap: Spacing.lg,
+    marginTop: -Spacing.md,
   },
   noticeCard: {
     flexDirection: 'row',

@@ -34,3 +34,12 @@ All colours, fonts and spacing live in `src/constants/theme.ts`.
 - Search `TextInput` with an informative placeholder (uncontrolled for now).
 - `ScrollView` body with info chips, a **Shop by Category** title + intro text and a notice card.
 - All styles via `StyleSheet.create`; every piece of text is inside `<Text>`.
+
+### Assignment 2 — Interactive Home + data-driven categories
+- Search is now a **controlled** `TextInput` (`searchQuery` + `setSearchQuery` via `useState`, bound with `value` / `onChangeText`).
+- A round **clear (×) button** renders only when the input is non-empty.
+- When `searchQuery.trim()` is non-empty a *"Searching for: …"* preview appears (no filtering yet, by design).
+- `src/data/categories.ts` exports the `Category` type `{ id, name, image }` and 6 campus categories.
+- `src/components/CategoryCard.tsx` is a reusable, accessible `Pressable` card that receives `category: Category` and an `onPress` callback. If a remote image fails it falls back to an icon.
+- Home renders the grid with `categories.map(...)` (key = `category.id`) in a 2-column `flexWrap` layout.
+- Tapping a card shows an `Alert` with that category's name.
