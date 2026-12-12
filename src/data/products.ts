@@ -1,4 +1,5 @@
-// Local mock product catalogue.
+// TEMPORARY (Assignment 9 checkpoint) — removed in Assignment 10 when products
+// load from Supabase. Local mock product catalogue.
 // `categoryId` links each product to a Category `id` from categories.ts.
 // `price` is a plain number — the ₹ symbol is added in the UI.
 

@@ -1,11 +1,12 @@
-// Local mock data for the category grid.
-// The `id` is also used later in the route /category/[id].
+// TEMPORARY (Assignment 9 checkpoint) — local copy of the categories, used ONLY by
+// the category screen until Assignment 10 moves it to Supabase. Home and Explore
+// already load categories live from Supabase.
+// The ids below are aligned with the ids Supabase generated for the seeded rows
+// (check with: SELECT id, name FROM public.category ORDER BY id;).
 
-export type Category = {
-  id: string;
-  name: string;
-  image: string;
-};
+import type { Category } from '@/types/category';
+
+export type { Category };
 
 const photo = (id: string) =>
   `https://images.unsplash.com/${id}?w=600&q=80&auto=format&fit=crop`;

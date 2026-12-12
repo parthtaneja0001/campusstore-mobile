@@ -8,6 +8,12 @@ import { Colors, Fonts, Radius, Spacing } from '@/constants/theme';
 import { categories } from '@/data/categories';
 import { Product, products } from '@/data/products';
 
+// ASSIGNMENT 9 CHECKPOINT (temporary limitation):
+// This screen still reads the A5 local arrays in src/data/. Their category ids
+// match the ids generated in Supabase (1–6 on a fresh seed), so the cards that
+// Home/Explore load from Supabase open the right aisle here. Products added only
+// in the database (e.g. Black Gel Pen) are not shown until Assignment 10 replaces
+// this lookup with live Supabase queries.
 export default function CategoryScreen() {
   // Read the dynamic [id] segment from the URL, e.g. /category/3 -> "3"
   const { id } = useLocalSearchParams<{ id: string }>();

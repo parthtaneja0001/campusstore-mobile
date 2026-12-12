@@ -243,3 +243,18 @@ category (1) ───────────────< products (many)
 - [`database/tests/a8-role-tests.sql`](database/tests/a8-role-tests.sql) uses `SET ROLE anon/authenticated` to prove that reads work, updates/inserts/deletes are denied, and a product with `is_available = false` disappears (rolled back afterwards).
 - **Postman:** [`docs/postman/campusstore.postman_collection.json`](docs/postman/campusstore.postman_collection.json) uses only `apikey: {{SUPABASE_PUBLISHABLE_KEY}}`. It covers all categories, all products, products by a *real* category id, price filter + sort, ILIKE, empty category, unknown id, a **no-op PATCH that must be denied (401/42501)**, a re-read showing the price unchanged, and a denied POST. Key values live only in a local Postman environment.
 - Write-up and expected responses: [`docs/evidence/a8-api-tests.md`](docs/evidence/a8-api-tests.md). No mobile SDK yet; the app still uses A5 local arrays.
+
+### Assignment 9 — Expo connected to Supabase, live Home categories
+
+- Installed `@supabase/supabase-js`. [`utils/supabase.ts`](utils/supabase.ts) builds one client from `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_KEY` (**publishable key only**). Session persistence is off because there is no login.
+- If either variable is missing, or the URL is malformed, `supabase` is `null` and `supabaseConfigError` holds a readable message. Screens show it instead of crashing.
+- `.env` is git-ignored; [`.env.example`](.env.example) has blank placeholders.
+- `Category` moved to [`src/types/category.ts`](src/types/category.ts) (`id`, `name`, `image`). The numeric database id is converted with `String(row.id)` so it matches router params.
+- **HomeScreen** fetches once per mount with `useState` + `useEffect([])`:
+  `supabase.from('category').select('id, name, image').order('id', { ascending: true })`.
+  It handles `data` and `error`, wraps network failures in `try/catch`, and uses an `active` flag in the cleanup so a late reply cannot update an unmounted screen.
+- Distinct **loading** (spinner), **request error** (message from Supabase) and **empty catalogue** ("No aisles yet") states use the new reusable [`StatusMessage`](src/components/StatusMessage.tsx). Otherwise the same `CategoryCard` grid renders from fetched state. There is no hard-coded grid and no fallback to local arrays.
+- **Explore** uses the same live query, so no tab shows stale local categories.
+- Search preview, clear button, tabs and `router.push('/category/[id]')` are unchanged.
+- **Checkpoint limitation (fixed in A10):** the category screen still reads the A5 local arrays in `src/data/`. Their ids (1–6) were aligned with the ids Supabase generated for the seed (`SELECT id, name FROM category ORDER BY id`), so every live card opens the matching aisle. Products that exist only in the database (Black Gel Pen, Pocket Calculator, Bedside Desk Lamp) appear from A10.
+- Empty-catalogue demo without deleting data: [`database/tests/a9-empty-catalogue-demo.sql`](database/tests/a9-empty-catalogue-demo.sql) temporarily sets the category read policy to `USING (false)`, so the API returns `[]`. Step 2 restores it.

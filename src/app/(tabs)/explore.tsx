@@ -1,11 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import CategoryCard from '@/components/CategoryCard';
+import StatusMessage from '@/components/StatusMessage';
 import { Colors, Fonts, Radius, Spacing } from '@/constants/theme';
-import { Category, categories } from '@/data/categories';
+import type { Category } from '@/types/category';
+import { supabase, supabaseConfigError } from '../../../utils/supabase';
 
 // Static campus tips shown below the aisles.
 const storeTips = [
@@ -17,6 +20,51 @@ const storeTips = [
 export default function ExploreScreen() {
   const router = useRouter();
 
+  // Same live source as Home: categories come from Supabase, never a local array.
+  const [categoryList, setCategoryList] = useState<Category[]>([]);
+  const [loading, setLoading] = useState(supabase !== null);
+  const [error, setError] = useState(supabaseConfigError);
+
+  useEffect(() => {
+    const client = supabase;
+    if (!client) return;
+
+    let active = true; // ignore replies that arrive after unmount
+
+    const loadCategories = async () => {
+      try {
+        const { data, error: requestError } = await client
+          .from('category')
+          .select('id, name, image')
+          .order('id', { ascending: true });
+
+        if (!active) return;
+
+        if (requestError) {
+          setError(requestError.message);
+        } else {
+          setCategoryList(
+            (data ?? []).map((row) => ({
+              id: String(row.id),
+              name: String(row.name),
+              image: String(row.image),
+            })),
+          );
+        }
+      } catch (err) {
+        if (active) setError(err instanceof Error ? err.message : 'Network request failed.');
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+
+    loadCategories();
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const openCategory = (category: Category) => {
     router.push({ pathname: '/category/[id]', params: { id: category.id } });
   };
@@ -27,14 +75,34 @@ export default function ExploreScreen() {
         <Text style={styles.eyebrow}>EXPLORE</Text>
         <Text style={styles.title}>All campus aisles</Text>
         <Text style={styles.subtitle}>
-          {categories.length} aisles stocked for hostel life. Tap one to see what's inside.
+          {loading || error
+            ? "Every aisle stocked for hostel life. Tap one to see what's inside."
+            : `${categoryList.length} ${categoryList.length === 1 ? 'aisle' : 'aisles'} stocked for hostel life. Tap one to see what's inside.`}
         </Text>
 
-        <View style={styles.grid}>
-          {categories.map((category) => (
-            <CategoryCard key={category.id} category={category} onPress={openCategory} />
-          ))}
-        </View>
+        {loading ? (
+          <View style={styles.statusWrap}>
+            <StatusMessage variant="loading" title="Loading aisles…" />
+          </View>
+        ) : error ? (
+          <View style={styles.statusWrap}>
+            <StatusMessage variant="error" title="Couldn't load the aisles" message={error} />
+          </View>
+        ) : categoryList.length === 0 ? (
+          <View style={styles.statusWrap}>
+            <StatusMessage
+              variant="empty"
+              title="No aisles yet"
+              message="The campus store hasn't published any categories. Check back soon!"
+            />
+          </View>
+        ) : (
+          <View style={styles.grid}>
+            {categoryList.map((category) => (
+              <CategoryCard key={category.id} category={category} onPress={openCategory} />
+            ))}
+          </View>
+        )}
 
         <Text style={styles.sectionTitle}>Good to know</Text>
         <View style={styles.tipList}>
@@ -90,6 +158,9 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     justifyContent: 'space-between',
     rowGap: Spacing.lg,
+    marginTop: Spacing.xl,
+  },
+  statusWrap: {
     marginTop: Spacing.xl,
   },
   sectionTitle: {

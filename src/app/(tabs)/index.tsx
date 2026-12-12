@@ -1,12 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import CategoryCard from '@/components/CategoryCard';
+import StatusMessage from '@/components/StatusMessage';
 import { Colors, Fonts, Radius, Spacing } from '@/constants/theme';
-import { Category, categories } from '@/data/categories';
+import type { Category } from '@/types/category';
+import { supabase, supabaseConfigError } from '../../../utils/supabase';
 
 export default function HomeScreen() {
   // Controlled search input: the TextInput always shows `searchQuery`.
@@ -14,6 +16,56 @@ export default function HomeScreen() {
   const trimmedQuery = searchQuery.trim();
 
   const router = useRouter();
+
+  // Live categories from Supabase. If the client is not configured we start
+  // straight in the error state instead of "loading" forever.
+  const [categoryList, setCategoryList] = useState<Category[]>([]);
+  const [loading, setLoading] = useState(supabase !== null);
+  const [error, setError] = useState(supabaseConfigError);
+
+  // Fetch the categories once per mount (empty dependency array).
+  useEffect(() => {
+    const client = supabase;
+    if (!client) return; // config error is already showing
+
+    // Set to false on cleanup, so a reply that arrives after the screen
+    // unmounted never updates stale state.
+    let active = true;
+
+    const loadCategories = async () => {
+      try {
+        const { data, error: requestError } = await client
+          .from('category')
+          .select('id, name, image') // only the fields the card needs
+          .order('id', { ascending: true });
+
+        if (!active) return;
+
+        if (requestError) {
+          setError(requestError.message);
+        } else {
+          // Normalize the numeric bigint id to a string for router params.
+          setCategoryList(
+            (data ?? []).map((row) => ({
+              id: String(row.id),
+              name: String(row.name),
+              image: String(row.image),
+            })),
+          );
+        }
+      } catch (err) {
+        if (active) setError(err instanceof Error ? err.message : 'Network request failed.');
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+
+    loadCategories();
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Navigate to the single dynamic route, passing the tapped category's id.
   const handleCategoryPress = (category: Category) => {
@@ -111,12 +163,30 @@ export default function HomeScreen() {
           </Text>
         </View>
 
-        {/* Category grid — built from the categories array */}
-        <View style={styles.grid}>
-          {categories.map((category) => (
-            <CategoryCard key={category.id} category={category} onPress={handleCategoryPress} />
-          ))}
-        </View>
+        {/* Category grid — loading, error and empty states come first */}
+        {loading ? (
+          <View style={styles.statusWrap}>
+            <StatusMessage variant="loading" title="Loading aisles…" message="Fetching the latest catalogue." />
+          </View>
+        ) : error ? (
+          <View style={styles.statusWrap}>
+            <StatusMessage variant="error" title="Couldn't load the aisles" message={error} />
+          </View>
+        ) : categoryList.length === 0 ? (
+          <View style={styles.statusWrap}>
+            <StatusMessage
+              variant="empty"
+              title="No aisles yet"
+              message="The campus store hasn't published any categories. Check back soon!"
+            />
+          </View>
+        ) : (
+          <View style={styles.grid}>
+            {categoryList.map((category) => (
+              <CategoryCard key={category.id} category={category} onPress={handleCategoryPress} />
+            ))}
+          </View>
+        )}
 
         {/* Notice board card */}
         <View style={styles.noticeCard}>
@@ -306,6 +376,9 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     justifyContent: 'space-between',
     rowGap: Spacing.lg,
+    marginTop: -Spacing.md,
+  },
+  statusWrap: {
     marginTop: -Spacing.md,
   },
   noticeCard: {
