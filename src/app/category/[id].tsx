@@ -1,36 +1,151 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { Alert, FlatList, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import ProductCard from '@/components/ProductCard';
+import StatusMessage from '@/components/StatusMessage';
 import { Colors, Fonts, Radius, Spacing } from '@/constants/theme';
-import { categories } from '@/data/categories';
-import { Product, products } from '@/data/products';
+import { formatPrice } from '@/lib/format';
+import type { Category } from '@/types/category';
+import type { Product } from '@/types/product';
+import { supabase, supabaseConfigError } from '../../../utils/supabase';
 
-// ASSIGNMENT 9 CHECKPOINT (temporary limitation):
-// This screen still reads the A5 local arrays in src/data/. Their category ids
-// match the ids generated in Supabase (1–6 on a fresh seed), so the cards that
-// Home/Explore load from Supabase open the right aisle here. Products added only
-// in the database (e.g. Black Gel Pen) are not shown until Assignment 10 replaces
-// this lookup with live Supabase queries.
+// One FlatList cell: a real product, or a layout-only filler (product = null)
+// that keeps an odd last card at half width. Fillers never touch the database.
+type GridItem = { key: string; product: Product | null };
+
+// Category ids are positive whole numbers (bigint). Anything else cannot exist,
+// so it goes straight to "Category not found" without a request.
+const isValidId = (value: string | undefined): value is string => !!value && /^[1-9]\d{0,17}$/.test(value);
+
 export default function CategoryScreen() {
   // Read the dynamic [id] segment from the URL, e.g. /category/3 -> "3"
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
 
-  // find -> ONE category (or undefined). filter -> ALL products in that category.
-  const category = categories.find((item) => item.id === id);
-  const categoryProducts = products.filter((product) => product.categoryId === id);
+  const [category, setCategory] = useState<Category | null>(null);
+  const [categoryProducts, setCategoryProducts] = useState<Product[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  // Which route id the state above belongs to. If the id changes, the first
+  // render (before the effect resets state) would otherwise show the previous
+  // category's products for a frame; comparing against this prevents it.
+  const [loadedId, setLoadedId] = useState<string | undefined>(undefined);
 
-  // Placeholder only — there is no real cart in this project.
+  // Runs on mount AND whenever the route id changes (dependency [id]).
+  useEffect(() => {
+    // Reset everything from the previous category so stale data is never shown.
+    setCategory(null);
+    setCategoryProducts([]);
+    setError('');
+    setLoading(true);
+
+    const client = supabase;
+    if (!client) {
+      setError(supabaseConfigError);
+      setLoadedId(id);
+      setLoading(false);
+      return;
+    }
+    if (!isValidId(id)) {
+      setLoadedId(id);
+      setLoading(false); // category stays null -> "Category not found"
+      return;
+    }
+
+    // Becomes false when id changes or the screen unmounts, so a slow reply
+    // for an old id can never overwrite the current category.
+    let active = true;
+
+    const loadCategory = async () => {
+      try {
+        // Two independent requests run at the same time. Both are filtered
+        // on the server (eq), not with a local .filter()/.find().
+        const [categoryResult, productResult] = await Promise.all([
+          client.from('category').select('id, name, image').eq('id', id).maybeSingle(), // 0 or 1 row
+          client
+            .from('products')
+            .select('id, name, image, category_id, quantity, price')
+            .eq('category_id', id)
+            .order('id', { ascending: true }),
+        ]);
+
+        if (!active) return;
+
+        if (categoryResult.error) {
+          setError(`Category request failed: ${categoryResult.error.message}`);
+        } else if (productResult.error) {
+          setError(`Products request failed: ${productResult.error.message}`);
+        } else {
+          const row = categoryResult.data;
+          // null row = valid request, but no such category (not found).
+          setCategory(row ? { id: String(row.id), name: String(row.name), image: String(row.image) } : null);
+          // Normalize bigint ids to strings and numeric price to a number.
+          setCategoryProducts(
+            (productResult.data ?? []).map((item) => ({
+              id: String(item.id),
+              name: String(item.name),
+              image: String(item.image),
+              category_id: String(item.category_id),
+              quantity: String(item.quantity),
+              price: Number(item.price),
+            })),
+          );
+        }
+      } catch (err) {
+        if (active) setError(err instanceof Error ? err.message : 'Network request failed.');
+      } finally {
+        if (active) {
+          setLoadedId(id);
+          setLoading(false);
+        }
+      }
+    };
+
+    loadCategory();
+
+    return () => {
+      active = false;
+    };
+  }, [id]);
+
+  // Placeholder only — there is no cart, and nothing is written to the database.
   const handleAdd = (product: Product) => {
-    Alert.alert('Cart coming soon 🛒', `${product.name} (₹${product.price}) will be addable soon.`);
+    Alert.alert('Cart coming soon 🛒', `${product.name} (${formatPrice(product.price)}) will be addable soon.`);
   };
 
   const goHome = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
-  // ---------- Invalid id: a completely different view ----------
+  // ---------- Loading (also while state still belongs to a previous id) ----------
+  if (loading || loadedId !== id) {
+    return (
+      <View style={[styles.screen, styles.centered]}>
+        <Stack.Screen options={{ title: 'Category' }} />
+        <StatusMessage variant="loading" title="Loading aisle…" message="Fetching the latest products." />
+      </View>
+    );
+  }
+
+  // ---------- Request / configuration error ----------
+  if (error) {
+    return (
+      <View style={[styles.screen, styles.centered]}>
+        <Stack.Screen options={{ title: 'Category' }} />
+        <StatusMessage variant="error" title="Couldn't load this aisle" message={error}>
+          <Pressable
+            onPress={goHome}
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.secondaryButton, pressed && { opacity: 0.85 }]}>
+            <Text style={styles.secondaryButtonText}>Go back</Text>
+          </Pressable>
+        </StatusMessage>
+      </View>
+    );
+  }
+
+  // ---------- Invalid / unknown id: a completely different view ----------
   if (!category) {
     return (
       <View style={styles.screen}>
@@ -56,18 +171,29 @@ export default function CategoryScreen() {
     );
   }
 
+  // Pad ONLY the UI list: an odd count gets one empty cell so the last real
+  // card keeps the same width as the others. The header count below uses
+  // categoryProducts.length, so the filler is never counted.
+  const gridItems: GridItem[] = categoryProducts.map((product) => ({
+    key: `product-${product.id}`,
+    product,
+  }));
+  if (gridItems.length % 2 !== 0) {
+    gridItems.push({ key: 'empty-cell', product: null });
+  }
+
   // ---------- Valid category: two-column FlatList ----------
   return (
     <SafeAreaView edges={['bottom']} style={styles.screen}>
-      <Stack.Screen options={{ title: category?.name ?? 'Category' }} />
+      <Stack.Screen options={{ title: category.name }} />
 
       <FlatList
-        data={categoryProducts}
-        keyExtractor={(item) => item.id}
+        data={gridItems}
+        keyExtractor={(item) => item.key}
         renderItem={({ item }) => (
-          // maxWidth stops a lone last card from stretching across both columns
+          // Both columns are flex: 1, so real cards and the filler share the row equally.
           <View style={styles.cell}>
-            <ProductCard product={item} onAdd={handleAdd} />
+            {item.product ? <ProductCard product={item.product} onAdd={handleAdd} /> : null}
           </View>
         )}
         numColumns={2}
@@ -122,6 +248,10 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Colors.paper,
   },
+  centered: {
+    justifyContent: 'center',
+    padding: Spacing.xl,
+  },
 
   // ---------- List ----------
   listContent: {
@@ -134,7 +264,7 @@ const styles = StyleSheet.create({
   },
   cell: {
     flex: 1,
-    maxWidth: '48%',
+    minWidth: 0, // lets long names wrap instead of widening a column
   },
   header: {
     gap: Spacing.xl,

@@ -3,7 +3,8 @@ import { useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Colors, Fonts, Radius, Spacing } from '@/constants/theme';
-import { Product } from '@/data/products';
+import { formatPrice } from '@/lib/format';
+import type { Product } from '@/types/product';
 
 type ProductCardProps = {
   product: Product;
@@ -37,7 +38,7 @@ export default function ProductCard({ product, onAdd }: ProductCardProps) {
       </Text>
 
       <View style={styles.footer}>
-        <Text style={styles.price}>₹{product.price}</Text>
+        <Text style={styles.price}>{formatPrice(product.price)}</Text>
         <Pressable
           onPress={() => onAdd(product)}
           accessibilityRole="button"

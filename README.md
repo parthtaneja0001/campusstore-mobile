@@ -1,32 +1,115 @@
 # CampusStore 🎒
 
-A mobile campus-essentials browsing app built with **Expo + React Native + TypeScript + Expo Router**.
-Students can explore stationery, snacks, study gear, bottles and room essentials sold at the campus store next to the Library Gate.
+A mobile campus-essentials browsing app built with **Expo + React Native + TypeScript + Expo Router**, backed by a **Supabase (PostgreSQL)** catalogue.
+Students can explore stationery, snacks, study gear, bottles and room essentials sold at the campus store next to the Library Gate. Campus staff update the catalogue in the database, with **no app rebuild**.
 
-> This is a browsing interface only. There is no checkout, cart, login, API or storage. **ADD** shows a placeholder alert.
+> This is a read-only browsing app. There is no checkout, cart, login, storage upload or realtime. **ADD** only shows a product-specific placeholder alert and writes nothing.
 
 | Home | Explore | Category | Empty category | Not found |
 | --- | --- | --- | --- | --- |
 | ![Home](docs/screenshots/home.png) | ![Explore](docs/screenshots/explore.png) | ![Category](docs/screenshots/category.png) | ![Empty](docs/screenshots/empty-category.png) | ![Not found](docs/screenshots/not-found.png) |
 
-## Run it
+<!-- Week 3 screenshots (live Supabase data) go in docs/screenshots/week3/ — see "Week 3 evidence" below. -->
 
-```bash
-npm install
-npx expo start        # press a (Android) / i (iOS) or scan the QR code with Expo Go
+## Setup
+
+1. **Database** (your own Supabase development project). In the SQL Editor, run in this order:
+   1. [`database/schema.sql`](database/schema.sql): tables, constraints, RLS on
+   2. [`database/tests/a6-constraint-tests.sql`](database/tests/a6-constraint-tests.sql): optional checks (rolled back; run before seeding)
+   3. [`database/seed.sql`](database/seed.sql): 5 categories + 17 products
+   4. Table Editor → `category` → *Insert row*: `Fest Merch` + its image URL (see the header of `seed.sql`)
+   5. [`database/permissions.sql`](database/permissions.sql): read-only grants + SELECT policies
+   6. Dashboard → **Data API**: enabled, `public` schema exposed, `category` and `products` exposed
+2. **App environment**
+
+   ```bash
+   cp .env.example .env
+   # fill in from Supabase → Project Settings → API Keys (publishable key only)
+   ```
+
+   ```env
+   EXPO_PUBLIC_SUPABASE_URL=https://<your-project-ref>.supabase.co
+   EXPO_PUBLIC_SUPABASE_KEY=sb_publishable_...
+   ```
+
+   `.env` is git-ignored. Never use the secret/service-role key or the database password here.
+3. **Run**
+
+   ```bash
+   npm install
+   npx expo start -c     # -c clears the cache so new EXPO_PUBLIC_ values are picked up
+   npx tsc --noEmit      # TypeScript check
+   ```
+
+## Architecture
+
+```text
+ ┌───────────── Expo app (publishable key only) ─────────────┐
+ │ Home / Explore                    category/[id]            │
+ │  useEffect([])                     useEffect([id])         │
+ │  from('category')                  Promise.all([           │
+ │   .select('id, name, image')        category .eq('id', id).maybeSingle(),
+ │   .order('id')                      products .eq('category_id', id) ])
+ │        │  map: id → String, price → Number                  │
+ │        ▼                                                    │
+ │  CategoryCard grid             ProductCard 2-col FlatList   │
+ └───────────────┬────────────────────────────────────────────┘
+                 │ HTTPS  GET /rest/v1/...   header apikey
+                 ▼
+ ┌──────── Supabase Data API (PostgREST) ────────┐
+ │ exposure: public.category, public.products    │
+ │ role anon / authenticated                     │
+ └───────────────┬───────────────────────────────┘
+                 ▼
+ ┌──────── PostgreSQL ───────────────────────────┐
+ │ GRANT SELECT only   (no INSERT/UPDATE/DELETE) │
+ │ RLS: categories all · products is_available   │
+ │ category (1) ───< products (many)             │
+ └───────────────────────────────────────────────┘
 ```
+
+### Schema relationship
+
+```text
+category                          products
+─────────────────────             ──────────────────────────────
+id          bigint PK  ◀───────┐  id           bigint PK
+name        text UNIQUE        └─ category_id  bigint NOT NULL FK (ON DELETE RESTRICT)
+image       text (https)          name         text
+created_at  timestamptz           image        text (https)
+                                  quantity     text      e.g. "750 ml"
+                                  price        numeric(10,2) CHECK >= 0
+                                  stock        integer   CHECK >= 0, default 0
+                                  is_available boolean   default true
+                                  created_at   timestamptz
+```
+
+One category has many products. Every product has exactly one existing category, so orphans and invalid prices are rejected by the database itself.
+
+### Security model
+
+| Layer | Setting |
+| --- | --- |
+| Key in the app | Publishable key only. It is public by design and runs requests as `anon` |
+| Data API exposure | `public` schema; only `category` and `products` exposed |
+| Grants | `anon`, `authenticated`: `SELECT` only. `INSERT/UPDATE/DELETE` revoked |
+| RLS | On for both tables. `category`: all rows. `products`: `is_available = true`. No write policies |
+| Secrets | Secret/service-role key and DB password are never in the app, repo, Postman export or screenshots |
 
 ## Navigation flow
 
 ```text
 Root Stack  (src/app/_layout.tsx)
 ├── (tabs)  — bottom Tabs, header hidden
-│   ├── Home     /            search + category grid ──┐
-│   └── Explore  /explore     all aisles + store tips ─┤  router.push({ pathname: '/category/[id]', params: { id } })
-└── category/[id]  /category/:id   ◀──────────────────┘
-      ├── valid id + products  → 2-column FlatList of ProductCards
-      ├── valid id, 0 products → ListEmptyComponent ("Shelves are empty")
-      └── unknown id (e.g. 999) → separate "Category not found" view
+│   ├── Home     /            search preview + live category grid ──┐
+│   └── Explore  /explore     live aisles + store tips ─────────────┤  router.push({ pathname: '/category/[id]', params: { id } })
+└── category/[id]  /category/:id   ◀───────────────────────────────┘
+      ├── loading                      → spinner card
+      ├── request / config error       → "Couldn't load this aisle" + message
+      ├── id not a positive number     → "Category not found" (no request sent)
+      ├── maybeSingle() returns null   → "Category not found"
+      ├── category, 0 products         → ListEmptyComponent ("Shelves are empty")
+      └── category + products          → 2-column FlatList of ProductCards (+ layout-only filler if odd)
 ```
 
 Back (header arrow, gesture or button) returns to the tab you came from.
@@ -34,78 +117,109 @@ Back (header arrow, gesture or button) returns to the tab you came from.
 ## Folder tree
 
 ```text
-src/
-├── app/
-│   ├── _layout.tsx          # root Stack + font loading
-│   ├── (tabs)/
-│   │   ├── _layout.tsx      # bottom Tabs (Home, Explore)
-│   │   ├── index.tsx        # Home screen
-│   │   └── explore.tsx      # Explore screen
-│   └── category/
-│       └── [id].tsx         # dynamic category screen
-├── components/
-│   ├── CategoryCard.tsx     # reusable category tile
-│   └── ProductCard.tsx      # reusable product tile with ADD
-├── constants/
-│   └── theme.ts             # colours, fonts, spacing, radius
-└── data/
-    ├── categories.ts        # Category type + 6 categories
-    └── products.ts          # Product type + 14 products
+campusstore-mobile/
+├── database/
+│   ├── schema.sql               # A6 tables, constraints, RLS
+│   ├── seed.sql                 # A7 batch seed (re-runnable)
+│   ├── queries.sql              # A7 query exercises
+│   ├── permissions.sql          # A8 grants, policies, verification
+│   └── tests/
+│       ├── a6-constraint-tests.sql
+│       ├── a8-role-tests.sql
+│       └── a9-empty-catalogue-demo.sql
+├── docs/
+│   ├── evidence/                # A6–A8 expected results + write-ups
+│   ├── postman/                 # A8 collection + blank environment
+│   └── screenshots/
+├── utils/
+│   └── supabase.ts              # Supabase client from EXPO_PUBLIC_* env
+├── src/
+│   ├── app/
+│   │   ├── _layout.tsx          # root Stack + font loading
+│   │   ├── (tabs)/
+│   │   │   ├── _layout.tsx      # bottom Tabs (Home, Explore)
+│   │   │   ├── index.tsx        # Home: live categories
+│   │   │   └── explore.tsx      # Explore: live categories
+│   │   └── category/
+│   │       └── [id].tsx         # live category + products
+│   ├── components/
+│   │   ├── CategoryCard.tsx     # reusable category tile
+│   │   ├── ProductCard.tsx      # reusable product tile with ADD
+│   │   └── StatusMessage.tsx    # loading / error / empty card
+│   ├── constants/theme.ts       # colours, fonts, spacing, radius
+│   ├── lib/format.ts            # ₹ price formatting
+│   └── types/
+│       ├── category.ts
+│       └── product.ts
+├── .env.example                 # blank placeholders (.env is ignored)
+└── README.md
 ```
 
 ## TypeScript models
 
 ```ts
-export type Category = {
-  id: string;
-  name: string;
-  image: string;
-};
+// src/types/category.ts
+export type Category = { id: string; name: string; image: string };
 
+// src/types/product.ts
 export type Product = {
   id: string;
-  categoryId: string; // must match a Category.id
   name: string;
-  price: number;      // number in data, "₹" added in the UI
-  quantity: string;   // pack size, e.g. "750 ml"
   image: string;
+  category_id: string; // replaces A5's categoryId; matches the DB column
+  quantity: string;    // pack size, e.g. "750 ml"
+  price: number;       // numeric in the DB, "₹" added only in the UI
 };
 ```
 
-Component props:
+Database ids are `bigint`. They are converted with `String(...)` when fetched because Expo Router params are strings. `price` is converted with `Number(...)`.
 
-```ts
-type CategoryCardProps = { category: Category; onPress: (category: Category) => void };
-type ProductCardProps  = { product: Product;  onAdd: (product: Product) => void };
-```
+## Catalogue (Supabase seed)
 
-## Catalogue
-
-| id | Category | Products |
+| Category | Products | Count |
 | --- | --- | --- |
-| 1 | Stationery | Colour Pencil Set, A5 Spiral Notebook, Fountain Pen & Lecture Notes Pad |
-| 2 | Snacks | Classic Salted Potato Chips, Baked Snack Mix Party Pack, Café Latte Premix Sachets |
-| 3 | Study Gear | Wireless Mouse, Over-Ear Study Headphones, Laptop Backpack |
-| 4 | Bottles & Mugs | Insulated Steel Bottle, Packaged Drinking Water, Ceramic Coffee Mug |
-| 5 | Room Essentials | Canvas Laundry Tote, Wooden Study Stool |
-| 6 | Fest Merch | *(none, kept on purpose to show the valid-empty state)* |
+| Stationery | A5 Spiral Notebook, Black Gel Pen, Colour Pencil Set, Fountain Pen & Lecture Notes Pad | 4 |
+| Snacks | Baked Snack Mix Party Pack, Café Latte Premix Sachets, Classic Salted Potato Chips | 3 |
+| Study Gear | Laptop Backpack, Over-Ear Study Headphones, Pocket Calculator, Wireless Mouse | 4 |
+| Bottles & Mugs | Ceramic Coffee Mug, Insulated Steel Bottle, Packaged Drinking Water | 3 |
+| Room Essentials | Bedside Desk Lamp, Canvas Laundry Tote, Wooden Study Stool | 3 |
+| Fest Merch | *(none: valid empty category, inserted manually in the Table Editor)* | 0 |
 
 ## Test scenarios
 
+### Week 2 regression (still passing)
+
 | # | Steps | Expected |
 | --- | --- | --- |
-| 1 | Open the app | Home shows the header, location pill, search and category grid without crashing |
-| 2 | Type `  pens ` in search | Clear (×) button appears; preview reads **Searching for: pens** (trimmed) |
-| 3 | Type only spaces | Clear button visible, no preview |
-| 4 | Tap × | Input empties, clear button and preview disappear |
-| 5 | Tap **Stationery** on Home | Stack pushes `/category/1` with the title "Stationery" and 3 products in 2 columns |
-| 6 | Tap categories 2–5 | Each shows only its own products; header count matches |
-| 7 | Tap **ADD** on Wireless Mouse | Alert: "Wireless Mouse (₹499) will be addable soon." |
-| 8 | Open **Fest Merch** | Valid header + "0 items" + **Shelves are empty** card (ListEmptyComponent) |
-| 9 | Open `/category/999` | Different **Category not found** screen with a *Back to Home* button |
-| 10 | Press Back / swipe back | Returns to the tab you came from; tabs still visible |
-| 11 | Switch to the Explore tab and tap an aisle | Same dynamic route opens |
-| 12 | Small phone / offline | Content scrolls and stays readable; failed images show an icon fallback |
+| 1 | Type `  pens ` in search | Clear (×) appears; preview reads **Searching for: pens** (trimmed). No backend search |
+| 2 | Tap × | Input, clear button and preview disappear |
+| 3 | Tap a category on Home or Explore | Stack pushes `/category/<real id>` with the category name as title |
+| 4 | Back / swipe back | Returns to the tab you came from; tabs still visible |
+| 5 | Tap **ADD** on Wireless Mouse | Alert: "Wireless Mouse (₹499) will be addable soon." Nothing is written |
+
+### Week 3 live data
+
+| # | Steps | Expected |
+| --- | --- | --- |
+| 6 | Open the app with `.env` set | Spinner, then 6 live categories on Home and "6 aisles" on Explore |
+| 7 | Edit a category name or image in Table Editor, reload the app | Home shows the change, with no source edit |
+| 8 | Open Snacks (3 products) | 3 cards; last card stays half width; header says **3 items** (filler not counted) |
+| 9 | Open Stationery / Study Gear (4) | Only that category's products, 2 full rows |
+| 10 | Open Fest Merch | Hero + **0 items** + "Shelves are empty" |
+| 11 | Open `/category/999` (and `/category/abc`) | **Category not found**, no crash |
+| 12 | Insert a product into Room Essentials in Table Editor, reopen it | New card appears; count goes 3 → 4 |
+| 13 | Update a product's price/name/image, reopen its category | Updated value shown |
+| 14 | Open Snacks, Back, open Study Gear | Study Gear never flashes Snacks products (state reset on id change) |
+| 15 | Rename `.env` and restart with `-c` | Readable "Supabase is not configured…" on Home, Explore and Category |
+| 16 | Wrong key in `.env`, or airplane mode | Request error card with Supabase's message (distinct from empty / not found) |
+| 17 | Run [`a9-empty-catalogue-demo.sql`](database/tests/a9-empty-catalogue-demo.sql) step 1, reload; then step 2 | "No aisles yet", then categories return |
+| 18 | `npx tsc --noEmit` | No errors |
+
+### Known image / network limitations
+
+- Images are third-party HTTPS URLs (Unsplash, plus one temporary `placehold.co` PNG until the A7 update). They can change, be rate-limited or fail offline. Cards then show an icon fallback instead of breaking the layout.
+- `placehold.co` must be requested as **PNG** (`/png?text=…`). Its default SVG does not render with React Native `Image`.
+- Changes in the database appear the next time a screen mounts (open the category again or reload). There is no realtime subscription, by design.
 
 ## Design
 
@@ -258,3 +372,28 @@ category (1) ───────────────< products (many)
 - Search preview, clear button, tabs and `router.push('/category/[id]')` are unchanged.
 - **Checkpoint limitation (fixed in A10):** the category screen still reads the A5 local arrays in `src/data/`. Their ids (1–6) were aligned with the ids Supabase generated for the seed (`SELECT id, name FROM category ORDER BY id`), so every live card opens the matching aisle. Products that exist only in the database (Black Gel Pen, Pocket Calculator, Bedside Desk Lamp) appear from A10.
 - Empty-catalogue demo without deleting data: [`database/tests/a9-empty-catalogue-demo.sql`](database/tests/a9-empty-catalogue-demo.sql) temporarily sets the category read policy to `USING (false)`, so the API returns `[]`. Step 2 restores it.
+
+### Assignment 10 — Complete live product catalogue
+
+- `Product` moved to [`src/types/product.ts`](src/types/product.ts): `id`, `name`, `image`, `category_id`, `quantity`, numeric `price`. `categoryId` was replaced by `category_id` everywhere.
+- [`src/app/category/[id].tsx`](src/app/category/[id].tsx) reads the route id and runs **two independent queries together with `Promise.all`**:
+  - `from('category').select('id, name, image').eq('id', id).maybeSingle()`, which returns 0 or 1 row;
+  - `from('products').select('id, name, image, category_id, quantity, price').eq('category_id', id)`, filtered on the **server**, not with a local `.filter()`.
+- `useEffect(..., [id])` fetches again whenever the route id changes. It first **resets** category, products and error and sets loading. An `active` flag in the cleanup discards replies for an old id or an unmounted screen.
+- Distinct states: **loading** · **request/config error** (category and products errors reported separately) · **Category not found** (`maybeSingle` → `null`, or an id that is not a positive number, which never reaches the API) · **valid empty category** (`ListEmptyComponent`) · product grid.
+- Ids are normalized with `String(...)` and price with `Number(...)`. Cards render the real database image URLs through the unchanged reusable `ProductCard`. Prices are shown as `₹499`, or `₹49.50` when fractional.
+- Two-column `FlatList` with stable keys (`product-<id>`), the hero/title header and a **real** item count. For odd counts a **layout-only** `{ key: 'empty-cell', product: null }` is appended to the *rendered* list. Both cells use `flex: 1, minWidth: 0`, so the last card keeps the same width. The filler is never sent to or stored in the database and is not counted.
+- **Removed `src/data/categories.ts` and `src/data/products.ts`.** No runtime code imports local catalogue data; every category and product comes from Supabase.
+- ADD is still a product-specific placeholder `Alert`. There is no cart, counters, auth or persistence.
+- README now documents architecture, schema relationship, setup, environment placeholders, security model, test scenarios and known image limitations.
+
+## Week 3 evidence
+
+| Milestone | Evidence |
+| --- | --- |
+| A6 | [`docs/evidence/a6-schema-tests.md`](docs/evidence/a6-schema-tests.md) |
+| A7 | [`docs/evidence/a7-query-results.md`](docs/evidence/a7-query-results.md) |
+| A8 | [`docs/evidence/a8-api-tests.md`](docs/evidence/a8-api-tests.md), [`docs/postman/`](docs/postman/) |
+| A9–A10 | App screenshots in `docs/screenshots/week3/` and the demo video link below |
+
+Demo video (30–60 s): *add link here*
