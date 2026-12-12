@@ -229,3 +229,17 @@ category (1) ───────────────< products (many)
   Q1/Q2 list all · Q3 one category (`WHERE category_id = (SELECT id … name = 'Snacks')`) · Q4 `ILIKE '%PEN%'` · Q5 `price < 100` · Q6 `ORDER BY price ASC` · Q7 `JOIN` to category names · Q8 `LEFT JOIN … COUNT(p.id) … GROUP BY` (keeps Fest Merch at 0) · Q9 bonus min/max/avg · Q10–Q12 targeted image `UPDATE … WHERE name AND category_id RETURNING`, then a check that exactly one row changed.
 - Results: [`docs/evidence/a7-query-results.md`](docs/evidence/a7-query-results.md). No destructive bulk updates were run, and no credentials appear.
 - The app still uses the A5 local arrays.
+
+### Assignment 8 — Secure, read-only Data API
+
+- **Keys:** only the project URL and the **publishable key** are used by clients. Requests with it run as the `anon` role. The **secret/service-role key** bypasses RLS and the **database password** is a direct privileged login. Neither may ever be in the app, Postman exports or screenshots.
+- [`database/permissions.sql`](database/permissions.sql):
+  1. lists existing policies first, so duplicates are spotted;
+  2. `REVOKE ALL` on both tables (and their id sequences) from `PUBLIC, anon, authenticated`;
+  3. `GRANT USAGE ON SCHEMA public` + `GRANT SELECT` on both tables to `anon, authenticated`;
+  4. keeps RLS on and creates exactly two **SELECT-only** policies: `Anyone can read categories` (`USING (true)`) and `Anyone can read available products` (`USING (is_available = true)`). There are no write policies;
+  5. verifies RLS flags, `pg_policies` and `has_table_privilege` for read/insert/update/delete.
+- **Exposure vs grants vs RLS:** *exposure* decides whether the REST API has a route for the table. *Grants* decide which operations a role may run at all. *RLS policies* decide which rows those operations can see. Writes are blocked at the grant layer, so they fail loudly with `42501 permission denied` instead of silently matching 0 rows.
+- [`database/tests/a8-role-tests.sql`](database/tests/a8-role-tests.sql) uses `SET ROLE anon/authenticated` to prove that reads work, updates/inserts/deletes are denied, and a product with `is_available = false` disappears (rolled back afterwards).
+- **Postman:** [`docs/postman/campusstore.postman_collection.json`](docs/postman/campusstore.postman_collection.json) uses only `apikey: {{SUPABASE_PUBLISHABLE_KEY}}`. It covers all categories, all products, products by a *real* category id, price filter + sort, ILIKE, empty category, unknown id, a **no-op PATCH that must be denied (401/42501)**, a re-read showing the price unchanged, and a denied POST. Key values live only in a local Postman environment.
+- Write-up and expected responses: [`docs/evidence/a8-api-tests.md`](docs/evidence/a8-api-tests.md). No mobile SDK yet; the app still uses A5 local arrays.

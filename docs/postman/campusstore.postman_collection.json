@@ -1,0 +1,619 @@
+{
+  "info": {
+    "name": "CampusStore Data API (A8)",
+    "description": "Read-only catalogue checks for CampusStore.\n\nCreate a Postman ENVIRONMENT with two variables:\n- SUPABASE_URL = https://<your-project-ref>.supabase.co\n- SUPABASE_PUBLISHABLE_KEY = sb_publishable_... (NEVER the secret/service_role key)\n\nAuth: No Auth. Only the apikey header is sent.\nRun the requests in order (Collection Runner): 01 and 02 save the real ids used by later requests.\nWhen exporting, keep the key out of the export (environment values are NOT part of this file).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "noauth"
+  },
+  "item": [
+    {
+      "name": "01 GET all categories",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const rows = pm.response.json();",
+              "pm.test(\"JSON array\", () => pm.expect(rows).to.be.an(\"array\"));",
+              "",
+              "pm.test(\"6 categories\", () => pm.expect(rows.length).to.eql(6));",
+              "const snacks = rows.find(r => r.name === \"Snacks\");",
+              "pm.test(\"Snacks exists\", () => pm.expect(snacks).to.be.an(\"object\"));",
+              "const fest = rows.find(r => r.name === \"Fest Merch\");",
+              "// Save REAL generated ids for the next requests (never assume 1..6).",
+              "if (snacks) pm.collectionVariables.set(\"CATEGORY_ID\", snacks.id);",
+              "if (fest) pm.collectionVariables.set(\"EMPTY_CATEGORY_ID\", fest.id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{SUPABASE_PUBLISHABLE_KEY}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{SUPABASE_URL}}/rest/v1/category?select=id,name,image&order=id.asc",
+          "host": [
+            "{{SUPABASE_URL}}"
+          ],
+          "path": [
+            "rest",
+            "v1",
+            "category"
+          ],
+          "query": [
+            {
+              "key": "select",
+              "value": "id,name,image"
+            },
+            {
+              "key": "order",
+              "value": "id.asc"
+            }
+          ]
+        },
+        "description": "All visible categories. Saves the real ids of Snacks and Fest Merch into collection variables."
+      }
+    },
+    {
+      "name": "02 GET all products",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const rows = pm.response.json();",
+              "pm.test(\"JSON array\", () => pm.expect(rows).to.be.an(\"array\"));",
+              "",
+              "pm.test(\"17 products\", () => pm.expect(rows.length).to.eql(17));",
+              "pm.test(\"price is a number\", () => pm.expect(rows[0].price).to.be.a(\"number\"));",
+              "const target = rows.find(r => r.name === \"Wireless Mouse\") || rows[0];",
+              "pm.collectionVariables.set(\"PRODUCT_ID\", target.id);",
+              "pm.collectionVariables.set(\"PRODUCT_PRICE\", target.price);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{SUPABASE_PUBLISHABLE_KEY}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{SUPABASE_URL}}/rest/v1/products?select=id,name,image,category_id,quantity,price&order=id.asc",
+          "host": [
+            "{{SUPABASE_URL}}"
+          ],
+          "path": [
+            "rest",
+            "v1",
+            "products"
+          ],
+          "query": [
+            {
+              "key": "select",
+              "value": "id,name,image,category_id,quantity,price"
+            },
+            {
+              "key": "order",
+              "value": "id.asc"
+            }
+          ]
+        },
+        "description": "All visible products. Saves Wireless Mouse's id and price for the write test."
+      }
+    },
+    {
+      "name": "03 GET products by category (Snacks)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const rows = pm.response.json();",
+              "pm.test(\"JSON array\", () => pm.expect(rows).to.be.an(\"array\"));",
+              "",
+              "const cid = Number(pm.collectionVariables.get(\"CATEGORY_ID\"));",
+              "pm.test(\"3 Snacks products\", () => pm.expect(rows.length).to.eql(3));",
+              "pm.test(\"every row has the requested category_id\", () => rows.forEach(r => pm.expect(r.category_id).to.eql(cid)));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{SUPABASE_PUBLISHABLE_KEY}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{SUPABASE_URL}}/rest/v1/products?select=id,name,category_id,quantity,price&category_id=eq.{{CATEGORY_ID}}&order=name.asc",
+          "host": [
+            "{{SUPABASE_URL}}"
+          ],
+          "path": [
+            "rest",
+            "v1",
+            "products"
+          ],
+          "query": [
+            {
+              "key": "select",
+              "value": "id,name,category_id,quantity,price"
+            },
+            {
+              "key": "category_id",
+              "value": "eq.{{CATEGORY_ID}}"
+            },
+            {
+              "key": "order",
+              "value": "name.asc"
+            }
+          ]
+        },
+        "description": "Server-side filter: category_id=eq.<real Snacks id>."
+      }
+    },
+    {
+      "name": "04 GET products under ₹100, sorted by price",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const rows = pm.response.json();",
+              "pm.test(\"JSON array\", () => pm.expect(rows).to.be.an(\"array\"));",
+              "",
+              "pm.test(\"5 products under 100\", () => pm.expect(rows.length).to.eql(5));",
+              "pm.test(\"all below 100\", () => rows.forEach(r => pm.expect(r.price).to.be.below(100)));",
+              "pm.test(\"ascending price\", () => rows.forEach((r, i) => i && pm.expect(r.price).to.be.at.least(rows[i - 1].price)));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{SUPABASE_PUBLISHABLE_KEY}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{SUPABASE_URL}}/rest/v1/products?select=id,name,price&price=lt.100&order=price.asc",
+          "host": [
+            "{{SUPABASE_URL}}"
+          ],
+          "path": [
+            "rest",
+            "v1",
+            "products"
+          ],
+          "query": [
+            {
+              "key": "select",
+              "value": "id,name,price"
+            },
+            {
+              "key": "price",
+              "value": "lt.100"
+            },
+            {
+              "key": "order",
+              "value": "price.asc"
+            }
+          ]
+        },
+        "description": "Filter price=lt.100 and order=price.asc."
+      }
+    },
+    {
+      "name": "05 GET all products sorted by price",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const rows = pm.response.json();",
+              "pm.test(\"JSON array\", () => pm.expect(rows).to.be.an(\"array\"));",
+              "",
+              "pm.test(\"ascending price\", () => rows.forEach((r, i) => i && pm.expect(r.price).to.be.at.least(rows[i - 1].price)));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{SUPABASE_PUBLISHABLE_KEY}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{SUPABASE_URL}}/rest/v1/products?select=id,name,price&order=price.asc",
+          "host": [
+            "{{SUPABASE_URL}}"
+          ],
+          "path": [
+            "rest",
+            "v1",
+            "products"
+          ],
+          "query": [
+            {
+              "key": "select",
+              "value": "id,name,price"
+            },
+            {
+              "key": "order",
+              "value": "price.asc"
+            }
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "06 GET products by partial name (ilike *pen*)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const rows = pm.response.json();",
+              "pm.test(\"JSON array\", () => pm.expect(rows).to.be.an(\"array\"));",
+              "",
+              "pm.test(\"3 matches\", () => pm.expect(rows.length).to.eql(3));",
+              "pm.test(\"all contain 'pen'\", () => rows.forEach(r => pm.expect(r.name.toLowerCase()).to.include(\"pen\")));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{SUPABASE_PUBLISHABLE_KEY}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{SUPABASE_URL}}/rest/v1/products?select=id,name,price&name=ilike.*pen*",
+          "host": [
+            "{{SUPABASE_URL}}"
+          ],
+          "path": [
+            "rest",
+            "v1",
+            "products"
+          ],
+          "query": [
+            {
+              "key": "select",
+              "value": "id,name,price"
+            },
+            {
+              "key": "name",
+              "value": "ilike.*pen*"
+            }
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "07 GET products of empty category (Fest Merch)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const rows = pm.response.json();",
+              "pm.test(\"JSON array\", () => pm.expect(rows).to.be.an(\"array\"));",
+              "",
+              "pm.test(\"empty array (valid category, no products)\", () => pm.expect(rows.length).to.eql(0));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{SUPABASE_PUBLISHABLE_KEY}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{SUPABASE_URL}}/rest/v1/products?select=id,name&category_id=eq.{{EMPTY_CATEGORY_ID}}",
+          "host": [
+            "{{SUPABASE_URL}}"
+          ],
+          "path": [
+            "rest",
+            "v1",
+            "products"
+          ],
+          "query": [
+            {
+              "key": "select",
+              "value": "id,name"
+            },
+            {
+              "key": "category_id",
+              "value": "eq.{{EMPTY_CATEGORY_ID}}"
+            }
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "08 GET unknown category id 999999",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const rows = pm.response.json();",
+              "pm.test(\"JSON array\", () => pm.expect(rows).to.be.an(\"array\"));",
+              "",
+              "pm.test(\"empty array (not found, no error)\", () => pm.expect(rows.length).to.eql(0));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{SUPABASE_PUBLISHABLE_KEY}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{SUPABASE_URL}}/rest/v1/category?select=id,name,image&id=eq.999999",
+          "host": [
+            "{{SUPABASE_URL}}"
+          ],
+          "path": [
+            "rest",
+            "v1",
+            "category"
+          ],
+          "query": [
+            {
+              "key": "select",
+              "value": "id,name,image"
+            },
+            {
+              "key": "id",
+              "value": "eq.999999"
+            }
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "09 PATCH product price with guest key (must be DENIED)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// No-op write: sends the SAME price back. Must still be refused.",
+              "pm.test(\"write denied (401/403)\", () => pm.expect(pm.response.code).to.be.oneOf([401, 403]));",
+              "const body = pm.response.json();",
+              "pm.test(\"Postgres permission error 42501\", () => pm.expect(body.code).to.eql(\"42501\"));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{SUPABASE_PUBLISHABLE_KEY}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Prefer",
+            "value": "return=representation",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{SUPABASE_URL}}/rest/v1/products?id=eq.{{PRODUCT_ID}}",
+          "host": [
+            "{{SUPABASE_URL}}"
+          ],
+          "path": [
+            "rest",
+            "v1",
+            "products"
+          ],
+          "query": [
+            {
+              "key": "id",
+              "value": "eq.{{PRODUCT_ID}}"
+            }
+          ]
+        },
+        "description": "No-op PATCH using ONLY the publishable key. Expect 401 permission denied for table products.",
+        "body": {
+          "mode": "raw",
+          "raw": "{ \"price\": {{PRODUCT_PRICE}} }",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "10 GET same product again (unchanged)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const rows = pm.response.json();",
+              "pm.test(\"JSON array\", () => pm.expect(rows).to.be.an(\"array\"));",
+              "",
+              "pm.test(\"one row\", () => pm.expect(rows.length).to.eql(1));",
+              "pm.test(\"price unchanged\", () => pm.expect(rows[0].price).to.eql(Number(pm.collectionVariables.get(\"PRODUCT_PRICE\"))));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{SUPABASE_PUBLISHABLE_KEY}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{SUPABASE_URL}}/rest/v1/products?select=id,name,price&id=eq.{{PRODUCT_ID}}",
+          "host": [
+            "{{SUPABASE_URL}}"
+          ],
+          "path": [
+            "rest",
+            "v1",
+            "products"
+          ],
+          "query": [
+            {
+              "key": "select",
+              "value": "id,name,price"
+            },
+            {
+              "key": "id",
+              "value": "eq.{{PRODUCT_ID}}"
+            }
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "11 POST new product with guest key (must be DENIED)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"insert denied (401/403)\", () => pm.expect(pm.response.code).to.be.oneOf([401, 403]));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{SUPABASE_PUBLISHABLE_KEY}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{SUPABASE_URL}}/rest/v1/products",
+          "host": [
+            "{{SUPABASE_URL}}"
+          ],
+          "path": [
+            "rest",
+            "v1",
+            "products"
+          ],
+          "query": []
+        },
+        "description": "",
+        "body": {
+          "mode": "raw",
+          "raw": "{ \"name\": \"Fake Product\", \"image\": \"https://placehold.co/300x300/png?text=Fake\", \"quantity\": \"1\", \"price\": 1, \"category_id\": {{CATEGORY_ID}} }",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "CATEGORY_ID",
+      "value": ""
+    },
+    {
+      "key": "EMPTY_CATEGORY_ID",
+      "value": ""
+    },
+    {
+      "key": "PRODUCT_ID",
+      "value": ""
+    },
+    {
+      "key": "PRODUCT_PRICE",
+      "value": ""
+    }
+  ]
+}
