@@ -207,3 +207,25 @@ category (1) ───────────────< products (many)
 - [`database/tests/a6-constraint-tests.sql`](database/tests/a6-constraint-tests.sql) runs 16 controlled tests (generated ids, unique keys, NOT NULL, negative price and stock, missing category, restricted delete, defaults) and rolls back every row. Results: [`docs/evidence/a6-schema-tests.md`](docs/evidence/a6-schema-tests.md).
 - `.env` is git-ignored and `.env.example` holds empty placeholders. No credentials are in the repository.
 - The app is unchanged and still uses the local arrays from A5.
+
+### Assignment 7 — Seeded campus catalogue and SQL exercises
+
+- [`database/seed.sql`](database/seed.sql) batch-inserts **5 populated categories and 17 products**: the original A5 campus items plus Black Gel Pen, Pocket Calculator and Bedside Desk Lamp.
+- **Fest Merch** (the 6th category, intentionally empty) was inserted **by hand in the Table Editor**. It is not in the batch, so no row is entered twice.
+- Products resolve `category_id` by **joining on the category name**. No id is assumed.
+- The seed is re-runnable: every row is guarded by `WHERE NOT EXISTS`, so a second run inserts 0 rows and wastes no identity values.
+- Numeric prices, real pack sizes (`200 pages`, `4 × 30 g`, `750 ml` …) and HTTPS Unsplash images. One **temporary** `placehold.co` PNG (Black Gel Pen) is replaced in the update exercise.
+
+| Category | Products | Count |
+| --- | --- | --- |
+| Stationery | A5 Spiral Notebook, Black Gel Pen, Colour Pencil Set, Fountain Pen & Lecture Notes Pad | 4 |
+| Snacks | Baked Snack Mix Party Pack, Café Latte Premix Sachets, Classic Salted Potato Chips | **3 (odd)** |
+| Study Gear | Laptop Backpack, Over-Ear Study Headphones, Pocket Calculator, Wireless Mouse | 4 |
+| Bottles & Mugs | Ceramic Coffee Mug, Insulated Steel Bottle, Packaged Drinking Water | **3 (odd)** |
+| Room Essentials | Bedside Desk Lamp, Canvas Laundry Tote, Wooden Study Stool | **3 (odd)** |
+| Fest Merch | *(none: valid empty category)* | 0 |
+
+- [`database/queries.sql`](database/queries.sql) answers each exercise:
+  Q1/Q2 list all · Q3 one category (`WHERE category_id = (SELECT id … name = 'Snacks')`) · Q4 `ILIKE '%PEN%'` · Q5 `price < 100` · Q6 `ORDER BY price ASC` · Q7 `JOIN` to category names · Q8 `LEFT JOIN … COUNT(p.id) … GROUP BY` (keeps Fest Merch at 0) · Q9 bonus min/max/avg · Q10–Q12 targeted image `UPDATE … WHERE name AND category_id RETURNING`, then a check that exactly one row changed.
+- Results: [`docs/evidence/a7-query-results.md`](docs/evidence/a7-query-results.md). No destructive bulk updates were run, and no credentials appear.
+- The app still uses the A5 local arrays.
