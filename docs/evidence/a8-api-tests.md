@@ -85,11 +85,15 @@ Import [`docs/postman/campusstore.postman_collection.json`](../postman/campussto
 
 ## 5. My Supabase run
 
-<!-- Replace with redacted screenshots. Crop or blur the apikey value. -->
-- [ ] `docs/screenshots/week3/a8-data-api-settings.png`: Data API enabled, public schema, both tables exposed
-- [ ] `docs/screenshots/week3/a8-privileges.png`: permissions.sql section 4 results
-- [ ] `docs/screenshots/week3/a8-postman-get.png`: collection run, GET requests passing
-- [ ] `docs/screenshots/week3/a8-postman-patch-denied.png`: 401 / 42501 response
-- [ ] `docs/screenshots/week3/a8-availability.png`: product hidden, then restored
+Results on the Supabase development project:
 
-Never commit an exported Postman *environment* that contains values, or any screenshot showing a key.
+- Section 4 privileges: `anon` and `authenticated` can read both tables and cannot insert, update or delete.
+- Public GETs with the publishable key: 6 categories, 17 products, 3 in Snacks (`category_id=eq.2`), 5 under ₹100 in ascending order, 3 `ilike *pen*` matches, `[]` for Fest Merch and for id 999999.
+- Guest **PATCH** of Wireless Mouse (id 11) with the same price returned **401 Unauthorized**, `"code": "42501"`, *permission denied for table products*. Request 10 then showed the price still **₹499**.
+- The `"hint"` in that response ("Grant … UPDATE") is Postgres's standard message for a permission error. It shows the request was stopped at the grant layer. It is **not** something to apply.
+
+| Effective privileges | Postman guest PATCH denied |
+| --- | --- |
+| ![Privileges](../screenshots/week3/a8-privileges.png) | ![PATCH denied](../screenshots/week3/a8-postman-patch-denied.png) |
+
+No key is visible in any screenshot. The Postman environment holding the key is kept only locally and never exported.

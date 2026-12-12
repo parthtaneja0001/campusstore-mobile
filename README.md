@@ -9,7 +9,11 @@ Students can explore stationery, snacks, study gear, bottles and room essentials
 | --- | --- | --- | --- | --- |
 | ![Home](docs/screenshots/home.png) | ![Explore](docs/screenshots/explore.png) | ![Category](docs/screenshots/category.png) | ![Empty](docs/screenshots/empty-category.png) | ![Not found](docs/screenshots/not-found.png) |
 
-<!-- Week 3 screenshots (live Supabase data) go in docs/screenshots/week3/ — see "Week 3 evidence" below. -->
+**Week 3: live data from Supabase**
+
+| Home (live) | Odd-count grid | Empty category | Not found | Edited in DB → app |
+| --- | --- | --- | --- | --- |
+| ![Home live](docs/screenshots/week3/a9-home-live.png) | ![Snacks odd grid](docs/screenshots/week3/a10-odd-grid-snacks.png) | ![Empty](docs/screenshots/week3/a10-empty-category.png) | ![Not found](docs/screenshots/week3/a10-category-not-found.png) | ![Edited](docs/screenshots/week3/a9-category-edited.png) |
 
 ## Setup
 
@@ -394,6 +398,16 @@ category (1) ───────────────< products (many)
 | A6 | [`docs/evidence/a6-schema-tests.md`](docs/evidence/a6-schema-tests.md) |
 | A7 | [`docs/evidence/a7-query-results.md`](docs/evidence/a7-query-results.md) |
 | A8 | [`docs/evidence/a8-api-tests.md`](docs/evidence/a8-api-tests.md), [`docs/postman/`](docs/postman/) |
-| A9–A10 | App screenshots in `docs/screenshots/week3/` and the demo video link below |
+| A9–A10 | App screenshots below and the demo video link |
+
+| Milestone | Screenshots |
+| --- | --- |
+| A6 | [Constraint tests 16/16 PASS](docs/screenshots/week3/a6-constraint-tests.png) |
+| A7 | [Products per category (Fest Merch = 0)](docs/screenshots/week3/a7-count-per-category.png) · [Fest Merch inserted manually (id 6)](docs/screenshots/week3/a7-fest-merch-row.png) |
+| A8 | [anon/authenticated: read only](docs/screenshots/week3/a8-privileges.png) · [Postman guest PATCH → 401 / 42501](docs/screenshots/week3/a8-postman-patch-denied.png) |
+| A9 | [Home live](docs/screenshots/week3/a9-home-live.png) · [Explore live](docs/screenshots/week3/a9-explore-live.png) · [Category renamed in DB, shown on phone](docs/screenshots/week3/a9-category-edited.png) |
+| A10 | [Odd-count grid (Snacks)](docs/screenshots/week3/a10-odd-grid-snacks.png) · [Updated image from Q11 (Stationery)](docs/screenshots/week3/a10-stationery-updated-image.png) · [Valid empty category](docs/screenshots/week3/a10-empty-category.png) · [Category not found](docs/screenshots/week3/a10-category-not-found.png) |
+
+Tested on the student's Supabase development project. A6–A8 were checked in the SQL Editor and Postman. The app was run on an Android phone with Expo Go; the web screenshots are of the same live data. Test edits (category rename, product price) were reverted afterwards.
 
 Demo video (30–60 s): *add link here*

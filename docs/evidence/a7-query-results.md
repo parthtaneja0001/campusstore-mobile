@@ -109,8 +109,8 @@ Only the intended row changed.
 
 ## My Supabase run
 
-<!-- Replace with your own screenshots (no keys visible). -->
-- [ ] `docs/screenshots/week3/a7-manual-insert.png`: Table Editor insert of Fest Merch
-- [ ] `docs/screenshots/week3/a7-seed-verify.png`: counts 6 / 17 and orphan check 0
-- [ ] `docs/screenshots/week3/a7-count-per-category.png`: Q8 result
-- [ ] `docs/screenshots/week3/a7-targeted-update.png`: Q11 RETURNING + Q12 check
+Every query result on the Supabase development project matched the expected results above: 6 categories, 17 products, 0 orphans. Q11 updated exactly 1 row; Q12 returned `1 / 0 / 17`.
+
+| Q8: products per category | Fest Merch added manually in the Table Editor (id 6) |
+| --- | --- |
+| ![Q8](../screenshots/week3/a7-count-per-category.png) | ![Fest Merch row](../screenshots/week3/a7-fest-merch-row.png) |

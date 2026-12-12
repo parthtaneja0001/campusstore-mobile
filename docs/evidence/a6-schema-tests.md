@@ -36,7 +36,8 @@ RLS check at the end of `schema.sql`: `category | t`, `products | t`.
 
 ## My Supabase run
 
-<!-- Replace with your own screenshots (no keys / passwords visible). -->
-- [ ] `docs/screenshots/week3/a6-tables.png`: Table Editor showing `category` and `products`
-- [ ] `docs/screenshots/week3/a6-constraint-tests.png`: the PASS table from the SQL Editor
-- [ ] `docs/screenshots/week3/a6-rls.png`: RLS enabled on both tables
+All 16 tests passed on the Supabase development project, matching the table above:
+
+![A6 constraint tests](../screenshots/week3/a6-constraint-tests.png)
+
+RLS was confirmed on both tables (`category | t`, `products | t`) after applying `schema.sql`.
