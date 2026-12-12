@@ -88,6 +88,7 @@ Import [`docs/postman/campusstore.postman_collection.json`](../postman/campussto
 Results on the Supabase development project:
 
 - Section 4 privileges: `anon` and `authenticated` can read both tables and cannot insert, update or delete.
+- `a8-role-tests.sql`, run in the SQL Editor: **11/11 PASS** (reads allowed, anon/authenticated writes denied, hidden product invisible and restored, RLS on).
 - Public GETs with the publishable key: 6 categories, 17 products, 3 in Snacks (`category_id=eq.2`), 5 under ₹100 in ascending order, 3 `ilike *pen*` matches, `[]` for Fest Merch and for id 999999.
 - Guest **PATCH** of Wireless Mouse (id 11) with the same price returned **401 Unauthorized**, `"code": "42501"`, *permission denied for table products*. Request 10 then showed the price still **₹499**.
 - The `"hint"` in that response ("Grant … UPDATE") is Postgres's standard message for a permission error. It shows the request was stopped at the grant layer. It is **not** something to apply.
